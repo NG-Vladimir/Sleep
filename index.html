@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SLEEP ORBIT</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200;400;700&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background: #02040a; 
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        .orbit-bg {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at 50% -20%, #1e1b4b 0%, #02040a 100%);
+            z-index: -1;
+        }
+        .glass { 
+            background: rgba(255, 255, 255, 0.03); 
+            border: 1px solid rgba(255, 255, 255, 0.08); 
+            backdrop-filter: blur(12px); 
+        }
+        .tab-active { color: #a78bfa; border-bottom: 2px solid #a78bfa; }
+        .time-input::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.5; }
+        
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-result { animation: slideUp 0.5s ease-out forwards; }
+    </style>
+</head>
+<body class="min-height-screen flex flex-col items-center p-6">
+    <div class="orbit-bg"></div>
+
+    <div class="max-w-md w-full pt-10">
+        <header class="text-center mb-12">
+            <h1 class="text-2xl font-light tracking-[0.5em] uppercase">Sleep<span class="font-bold text-purple-500">Orbit</span></h1>
+        </header>
+
+        <div class="flex justify-center mb-8 border-b border-white/5">
+            <button onclick="setMode('wake')" id="btn-wake" class="px-6 py-3 text-xs uppercase tracking-widest font-bold tab-active transition-all">Нужно встать</button>
+            <button onclick="setMode('sleep')" id="btn-sleep" class="px-6 py-3 text-xs uppercase tracking-widest font-bold text-white/30 transition-all">Я ложусь</button>
+        </div>
+
+        <div class="glass rounded-[40px] p-10 text-center mb-8">
+            <p id="mode-text" class="text-[10px] uppercase tracking-[0.3em] text-purple-400 font-bold mb-6">Во сколько вы планируете проснуться?</p>
+            
+            <input type="time" id="mainTime" class="time-input bg-transparent text-7xl font-light outline-none mb-10 text-white w-full text-center">
+            
+            <button onclick="calculate()" class="w-full py-5 bg-white text-black rounded-2xl font-bold uppercase text-[10px] tracking-[0.3em] hover:bg-purple-500 hover:text-white transition-all duration-500 shadow-xl shadow-white/5">Показать циклы</button>
+        </div>
+
+        <div id="results-area" class="hidden">
+            <h3 class="text-center text-[9px] uppercase tracking-widest text-white/40 mb-6" id="result-label">Рекомендуемое время для отбоя:</h3>
+            <div id="results-list" class="space-y-3 pb-20">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        let currentMode = 'wake'; // 'wake' или 'sleep'
+
+        function setMode(mode) {
+            currentMode = mode;
+            const btnWake = document.getElementById('btn-wake');
+            const btnSleep = document.getElementById('btn-sleep');
+            const modeText = document.getElementById('mode-text');
+            const mainTime = document.getElementById('mainTime');
+
+            if (mode === 'wake') {
+                btnWake.classList.add('tab-active');
+                btnWake.classList.remove('text-white/30');
+                btnSleep.classList.remove('tab-active');
+                btnSleep.classList.add('text-white/30');
+                modeText.innerText = "Во сколько вы планируете проснуться?";
+                mainTime.value = "07:00";
+            } else {
+                btnSleep.classList.add('tab-active');
+                btnSleep.classList.remove('text-white/30');
+                btnWake.classList.remove('tab-active');
+                btnWake.classList.add('text-white/30');
+                modeText.innerText = "Во сколько вы планируете лечь спать?";
+                
+                // Ставим текущее время по умолчанию для режима "Я ложусь"
+                const now = new Date();
+                mainTime.value = now.getHours().toString().padStart(2,'0') + ":" + now.getMinutes().toString().padStart(2,'0');
+            }
+            document.getElementById('results-area').classList.add('hidden');
+        }
+
+        function calculate() {
+            const timeVal = document.getElementById('mainTime').value;
+            if (!timeVal) return;
+
+            const [h, m] = timeVal.split(':').map(Number);
+            const list = document.getElementById('results-list');
+            const area = document.getElementById('results-area');
+            const label = document.getElementById('result-label');
+
+            list.innerHTML = '';
+            area.classList.remove('hidden');
+
+            const baseDate = new Date();
+            baseDate.setHours(h, m, 0);
+
+            label.innerText = currentMode === 'wake' ? "Лучшее время для отбоя:" : "Лучшее время для пробуждения:";
+
+            // Рассчитываем 6, 5, 4 и 3 цикла (по 90 мин)
+            const cycles = [6, 5, 4, 3];
+            
+            cycles.forEach((c, index) => {
+                let targetDate;
+                if (currentMode === 'wake') {
+                    // Идем назад во времени от момента пробуждения (-15 мин на засыпание)
+                    targetDate = new Date(baseDate.getTime() - (c * 90 * 60 * 1000) - (15 * 60 * 1000));
+                } else {
+                    // Идем вперед во времени от момента засыпания (+15 мин на засыпание)
+                    targetDate = new Date(baseDate.getTime() + (c * 90 * 60 * 1000) + (15 * 60 * 1000));
+                }
+
+                const timeStr = targetDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+                const hoursTotal = (c * 90) / 60;
+
+                const div = document.createElement('div');
+                div.className = `glass p-6 rounded-[30px] flex justify-between items-center animate-result`;
+                div.style.animationDelay = `${index * 0.1}s`;
+                
+                // Подсвечиваем здоровый сон
+                const isHealthy = c >= 5;
+
+                div.innerHTML = `
+                    <div>
+                        <span class="text-3xl font-bold ${isHealthy ? 'text-white' : 'text-white/40'}">${timeStr}</span>
+                        <div class="text-[9px] uppercase tracking-widest text-purple-400 mt-1 font-bold">${hoursTotal} часов сна</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[10px] uppercase font-bold tracking-tighter">${c} циклов</div>
+                        <div class="text-[8px] text-white/20 uppercase mt-1">${isHealthy ? 'Здоровый сон' : 'Недосып'}</div>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        // Установка времени по умолчанию
+        document.getElementById('mainTime').value = "07:00";
+    </script>
+</body>
+</html>
